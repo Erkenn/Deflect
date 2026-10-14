@@ -17,9 +17,11 @@ public class AchievementSystem : MonoBehaviour
         if (ach == null || gd == null) return false;
         if (!gd.AchievementUnlocked[index] || gd.AchievementClaimed[index]) return false;
 
-        gd.AddCoins(ach.rewardCoins);
+        if (ach.rewardCoins > 0) gd.AddCoins(ach.rewardCoins);
+        if (ach.rewardRerolls > 0) gd.AddRerolls(ach.rewardRerolls);
+
         gd.SetAchievementClaimed(index, true);
-        Debug.Log($"[Achievement] Награда {ach.rewardCoins} за «{ach.title}»");
+        Debug.Log($"[Achievement] «{ach.title}»: +{ach.rewardCoins} монет, +{ach.rewardRerolls} рероллов");
         return true;
     }
 }

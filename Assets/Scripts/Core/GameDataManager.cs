@@ -8,6 +8,7 @@ public class GameDataManager : MonoBehaviour
 
     // ---- Валюта ----
     public int Coins { get; private set; }
+    public int Rerolls { get; private set; }
 
     // ---- Мета ----
     public int[] MetaUpgrades { get; private set; } = new int[5];
@@ -32,6 +33,7 @@ public class GameDataManager : MonoBehaviour
 
     // ---- Events ----
     public event Action<int> OnCoinsChanged;
+    public event Action<int> OnRerollsChanged;
     public event Action<int, int> OnMetaUpgradeChanged;
     public event Action OnDailyRewardChanged;
     public event Action OnMissionsChanged;
@@ -78,6 +80,7 @@ public class GameDataManager : MonoBehaviour
         if (amount <= 0) return;
         Coins += amount;
         OnCoinsChanged?.Invoke(Coins);
+        GameplayEvents.RaiseCoinsCollected(amount);
         MarkDirty();
     }
 
@@ -86,6 +89,25 @@ public class GameDataManager : MonoBehaviour
         if (amount < 0 || Coins < amount) return false;
         Coins -= amount;
         OnCoinsChanged?.Invoke(Coins);
+        GameplayEvents.RaiseCoinsSpent(amount);
+        MarkDirty();
+        return true;
+    }
+
+    // ================== Рероллы ==================
+    public void AddRerolls(int amount)
+    {
+        if (amount <= 0) return;
+        Rerolls += amount;
+        OnRerollsChanged?.Invoke(Rerolls);
+        MarkDirty();
+    }
+
+    public bool TrySpendReroll()
+    {
+        if (Rerolls <= 0) return false;
+        Rerolls--;
+        OnRerollsChanged?.Invoke(Rerolls);
         MarkDirty();
         return true;
     }
@@ -98,6 +120,7 @@ public class GameDataManager : MonoBehaviour
         if (IsSkinPurchased(skinId)) return false;
         if (!TrySpendCoins(price)) return false;
         PurchasedSkins.Add(skinId);
+        GameplayEvents.RaiseSkinPurchased();
         MarkDirty();
         return true;
     }
@@ -140,7 +163,7 @@ public class GameDataManager : MonoBehaviour
         if (!DateTime.TryParse(LastRewardClaimDate, out last)) return 1;
 
         int daysDiff = (DateTime.UtcNow.Date - last.Date).Days;
-        if (daysDiff == 1) return DailyRewardDay >= 5 ? 1 : DailyRewardDay + 1;
+        if (daysDiff == 1) return DailyRewardDay >= 7 ? 1 : DailyRewardDay + 1;
         if (daysDiff > 1) return 1;
         return DailyRewardDay;
     }
@@ -229,6 +252,7 @@ public class GameDataManager : MonoBehaviour
         var data = new SaveData
         {
             coins = Coins,
+            rerolls = Rerolls,
             meta = MetaUpgrades,
             skins = PurchasedSkins.ToArray(),
             skin = CurrentSkinId,
@@ -256,6 +280,7 @@ public class GameDataManager : MonoBehaviour
             if (data == null) return;
 
             Coins = data.coins;
+            Rerolls = data.rerolls;
             if (data.meta != null && data.meta.Length == MetaUpgrades.Length)
                 Array.Copy(data.meta, MetaUpgrades, MetaUpgrades.Length);
             if (data.skins != null) PurchasedSkins = new List<string>(data.skins);
@@ -290,6 +315,7 @@ public class GameDataManager : MonoBehaviour
     private class SaveData
     {
         public int coins;
+        public int rerolls;
         public int[] meta;
         public string[] skins;
         public string skin;

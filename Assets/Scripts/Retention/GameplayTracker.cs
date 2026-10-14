@@ -21,6 +21,9 @@ public class GameplayTracker : MonoBehaviour
         GameplayEvents.BossKilled += OnBossKilled;
         GameplayEvents.EnemyKilled += OnEnemyKilled;
         GameplayEvents.CoinsCollected += OnCoinsCollected;
+        GameplayEvents.CoinsSpent += OnCoinsSpent;
+        GameplayEvents.RoomNoDamageCleared += OnRoomNoDamage;
+        GameplayEvents.SkinPurchased += OnSkinPurchased;
         GameplayEvents.RunCompleted += OnRunCompleted;
     }
 
@@ -31,6 +34,9 @@ public class GameplayTracker : MonoBehaviour
         GameplayEvents.BossKilled -= OnBossKilled;
         GameplayEvents.EnemyKilled -= OnEnemyKilled;
         GameplayEvents.CoinsCollected -= OnCoinsCollected;
+        GameplayEvents.CoinsSpent -= OnCoinsSpent;
+        GameplayEvents.RoomNoDamageCleared -= OnRoomNoDamage;
+        GameplayEvents.SkinPurchased -= OnSkinPurchased;
         GameplayEvents.RunCompleted -= OnRunCompleted;
     }
 
@@ -51,14 +57,11 @@ public class GameplayTracker : MonoBehaviour
     private void OnRoomCleared(int level)
     {
         _runRoomsCleared++;
-        UpdateMissions(MissionType.RoomsCleared, 1);
-        UpdateAchievements(AchievementType.RoomsCleared, 1);
     }
 
     private void OnBossKilled()
     {
         _runBossKilled++;
-        UpdateMissions(MissionType.BossKilled, 1);
     }
 
     private void OnEnemyKilled(int type)
@@ -72,9 +75,23 @@ public class GameplayTracker : MonoBehaviour
         UpdateAchievements(AchievementType.CoinsCollected, amount);
     }
 
+    private void OnCoinsSpent(int amount)
+    {
+        UpdateMissions(MissionType.CoinsSpent, amount);
+    }
+
+    private void OnRoomNoDamage()
+    {
+        UpdateAchievements(AchievementType.RoomNoDamage, 1);
+    }
+
+    private void OnSkinPurchased()
+    {
+        UpdateAchievements(AchievementType.SkinPurchased, 1);
+    }
+
     private void OnRunCompleted()
     {
-        UpdateAchievements(AchievementType.RunsCompleted, 1);
     }
 
     private void UpdateMissions(MissionType type, int delta)

@@ -14,6 +14,7 @@ public class PlayerHealth : MonoBehaviour
 
     public event Action<int, int> OnHealthChanged;
     public event Action OnDeath;
+    public event Action OnDamaged;
 
     private bool _isDead;
 
@@ -33,6 +34,7 @@ public class PlayerHealth : MonoBehaviour
         if (_isDead || amount <= 0) return;
 
         CurrentHealth = Mathf.Max(0, CurrentHealth - amount);
+        OnDamaged?.Invoke();
         OnHealthChanged?.Invoke(CurrentHealth, MaxHealth);
 
         Debug.Log($"[PlayerHealth] HP: {CurrentHealth}/{MaxHealth}");
@@ -42,6 +44,7 @@ public class PlayerHealth : MonoBehaviour
             _isDead = true;
             OnDeath?.Invoke();
             GameplayEvents.RaisePlayerDied();
+            GameplayEvents.RaiseRunCompleted();
             Debug.Log("[PlayerHealth] Игрок погиб");
         }
     }

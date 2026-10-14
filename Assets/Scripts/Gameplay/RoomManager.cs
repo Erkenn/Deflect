@@ -16,11 +16,19 @@ public class RoomManager : MonoBehaviour
 
     private readonly List<EnemyController> _aliveEnemies = new List<EnemyController>();
     private bool _roomStarted;
+    private bool _playerTookDamage;
+    private PlayerHealth _playerHealth;
 
     public void StartRoom(Transform player)
     {
         if (_roomStarted) return;
         _roomStarted = true;
+
+        _playerTookDamage = false;
+
+        if (_playerHealth != null) _playerHealth.OnDamaged -= OnPlayerDamaged;
+        _playerHealth = player.GetComponent<PlayerHealth>();
+        if (_playerHealth != null) _playerHealth.OnDamaged += OnPlayerDamaged;
 
         _aliveEnemies.Clear();
 
@@ -31,6 +39,11 @@ public class RoomManager : MonoBehaviour
         }
 
         Debug.Log($"[RoomManager] Комната {roomLevel}: заспавнено {_aliveEnemies.Count} врагов");
+    }
+
+    private void OnPlayerDamaged()
+    {
+        _playerTookDamage = true;
     }
 
     private EnemyController SpawnEnemy(Vector3 pos, Transform player)
@@ -76,6 +89,16 @@ public class RoomManager : MonoBehaviour
         int clearBonus = roomClearBase + roomClearPerLevel * roomLevel;
         GameDataManager.Instance.AddCoins(clearBonus);
         GameplayEvents.RaiseRoomCleared(roomLevel);
+
+        if (!_playerTookDamage)
+            GameplayEvents.RaiseRoomNoDamageCleared();
+
+        if (_playerHealth != null)
+        {
+            _playerHealth.OnDamaged -= OnPlayerDamaged;
+            _playerHealth = null;
+        }
+
         Debug.Log($"[RoomManager] Комната зачищена! +{clearBonus} бонус");
     }
 }
