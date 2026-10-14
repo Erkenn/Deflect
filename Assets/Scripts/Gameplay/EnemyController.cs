@@ -42,6 +42,8 @@ public class EnemyController : MonoBehaviour
     public bool IsAttacking { get; private set; } = false;
     public bool IsWindingUp { get; private set; } = false;
 
+    public event System.Action<EnemyController> OnDeath;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -70,20 +72,12 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
-        if (enemyType == EnemyType.Passive)
-        {
-            Vector2 direction = (player.position - transform.position).normalized;
-            rb.linearVelocity = direction * moveSpeed;
-            return;
-        }
-
         if (attackCooldownTimer > 0)
-        {
             attackCooldownTimer -= Time.deltaTime;
-        }
 
         float dist = Vector2.Distance(transform.position, player.position);
 
+        // Все типы врагов атакуют, если игрок в радиусе
         if (dist <= attackRange && attackCooldownTimer <= 0 && !isWindingUp && !isAttacking)
         {
             StartCoroutine(AttackWindup());
@@ -92,6 +86,10 @@ public class EnemyController : MonoBehaviour
         {
             Vector2 direction = (player.position - transform.position).normalized;
             rb.linearVelocity = direction * moveSpeed;
+        }
+        else
+        {
+            rb.linearVelocity = Vector2.zero;
         }
     }
 
@@ -102,10 +100,32 @@ public class EnemyController : MonoBehaviour
         rb.linearVelocity = Vector2.zero;
 
         if (sr != null) sr.color = Color.green;
-        Debug.Log(" Враг замахивается!");
+        Debug.Log("Враг замахивается!");
 
         float actualWindupTime = (enemyType == EnemyType.DodgeTutorial) ? 0.3f : windupTime;
-        yield return new WaitForSeconds(actualWindupTime);
+
+        float elapsed = 0f;
+        var pc = player != null ? player.GetComponent<PlayerCombat>() : null;
+
+        while (elapsed < actualWindupTime)
+        {
+            if (pc != null && pc.JustParried)
+            {
+                isWindingUp = false;
+                IsWindingUp = false;
+                if (sr != null) sr.color = originalColor;
+
+                IsStunned = true;
+                stunTimer = stunDuration;
+
+                GameplayEvents.RaiseSuccessfulParry();
+                Debug.Log("Успешное парирование! Враг оглушён.");
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
 
         isWindingUp = false;
         IsWindingUp = false;
@@ -113,22 +133,29 @@ public class EnemyController : MonoBehaviour
         IsAttacking = true;
 
         if (sr != null) sr.color = Color.red;
-        Debug.Log("🔴 Враг атакует!");
+        Debug.Log("Враг атакует");
 
-        if (enemyType == EnemyType.DodgeTutorial)
+        yield return new WaitForSeconds(0.3f);
+
+        float dist = Vector2.Distance(transform.position, player.position);
+        if (dist <= attackRange * 1.5f)
         {
-            yield return new WaitForSeconds(0.3f);
+            bool dodged = pc != null && pc.JustDodged;
 
-            float dist = Vector2.Distance(transform.position, player.position);
-            if (dist <= attackRange * 1.5f)
+            if (!dodged)
             {
-                PlayerCombat playerCombat = player.GetComponent<PlayerCombat>();
-                if (playerCombat != null && !playerCombat.JustDodged)
-                {
-                    Vector2 knockbackDir = (player.position - transform.position).normalized;
-                    player.GetComponent<Rigidbody2D>().AddForce(knockbackDir * 5f, ForceMode2D.Impulse);
-                    Debug.Log("Игрок не увернулся - оттолкнут!");
-                }
+                var health = player.GetComponent<PlayerHealth>();
+                if (health != null)
+                    health.TakeDamage(1);
+                else
+                    Debug.LogWarning("У Player нет PlayerHealth!");
+
+                Vector2 knockbackDir = (player.position - transform.position).normalized;
+                player.GetComponent<Rigidbody2D>().AddForce(knockbackDir * 5f, ForceMode2D.Impulse);
+            }
+            else
+            {
+                Debug.Log("Игрок уклонился!");
             }
         }
 
@@ -178,7 +205,8 @@ public class EnemyController : MonoBehaviour
 
     private void Die()
     {
-        Debug.Log("Враг уничтожен!");
+        Debug.Log("Враг уничтожен");
+        OnDeath?.Invoke(this);
         Destroy(gameObject);
     }
 
@@ -214,4 +242,6 @@ public class EnemyController : MonoBehaviour
         currentHealth = 1f;
         Debug.Log("Враг стал уязвимым после уворота!");
     }
+
+    public EnemyType GetEnemyType() => enemyType;
 }

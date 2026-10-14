@@ -2,25 +2,46 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-
 public class GameDataManager : MonoBehaviour
 {
     public static GameDataManager Instance { get; private set; }
 
+    // ---- Валюта ----
     public int Coins { get; private set; }
+
+    // ---- Мета ----
     public int[] MetaUpgrades { get; private set; } = new int[5];
     public List<string> PurchasedSkins { get; private set; } = new List<string> { "default" };
     public string CurrentSkinId { get; private set; } = "default";
     public int NewGamePlusLevel { get; private set; }
 
+    // ---- Daily Reward ----
+    public int DailyRewardDay { get; private set; } = 1;
+    public string LastRewardClaimDate { get; private set; } = "";
+
+    // ---- Missions ----
+    public int[] MissionProgress { get; private set; } = new int[3];
+    public bool[] MissionCompleted { get; private set; } = new bool[3];
+    public bool[] MissionClaimed { get; private set; } = new bool[3];
+    public string LastMissionRefreshDate { get; private set; } = "";
+
+    // ---- Achievements ----
+    public int[] AchievementProgress { get; private set; } = new int[5];
+    public bool[] AchievementUnlocked { get; private set; } = new bool[5];
+    public bool[] AchievementClaimed { get; private set; } = new bool[5];
+
+    // ---- Events ----
     public event Action<int> OnCoinsChanged;
     public event Action<int, int> OnMetaUpgradeChanged;
+    public event Action OnDailyRewardChanged;
+    public event Action OnMissionsChanged;
+    public event Action OnAchievementsChanged;
 
     private static readonly int[] BASE_PRICES = { 400, 350, 600, 1500, 1200 };
     private static readonly int[] MAX_LEVELS = { 3, 3, 3, 2, 3 };
     private const float PRICE_GROWTH = 1.8f;
 
-    private const string SAVE_KEY = "GameSave_v1";
+    private const string SAVE_KEY = "GameSave_v2";
     private const float SAVE_DEBOUNCE = 3f;
     private bool _dirty;
     private float _saveTimer;
@@ -49,11 +70,9 @@ public class GameDataManager : MonoBehaviour
         if (_saveTimer <= 0f) ForceSave();
     }
 
-    private void OnFocusChanged(bool focused)
-    {
-        if (!focused) ForceSave();
-    }
+    private void OnFocusChanged(bool focused) { if (!focused) ForceSave(); }
 
+    // ================== Монеты ==================
     public void AddCoins(int amount)
     {
         if (amount <= 0) return;
@@ -71,6 +90,7 @@ public class GameDataManager : MonoBehaviour
         return true;
     }
 
+    // ================== Скины ==================
     public bool IsSkinPurchased(string skinId) => PurchasedSkins.Contains(skinId);
 
     public bool PurchaseSkin(string skinId, int price)
@@ -89,6 +109,7 @@ public class GameDataManager : MonoBehaviour
         MarkDirty();
     }
 
+    // ================== Мета ==================
     public int GetMetaPrice(int index, int currentLevel)
     {
         if (index < 0 || index >= MAX_LEVELS.Length) return -1;
@@ -109,11 +130,96 @@ public class GameDataManager : MonoBehaviour
         return true;
     }
 
-    private void MarkDirty()
+    // ================== Daily Reward ==================
+    public bool CanClaimDailyReward() => LastRewardClaimDate != Today();
+
+    public int GetCurrentRewardDay()
     {
-        _dirty = true;
-        _saveTimer = SAVE_DEBOUNCE;
+        if (string.IsNullOrEmpty(LastRewardClaimDate)) return 1;
+        DateTime last;
+        if (!DateTime.TryParse(LastRewardClaimDate, out last)) return 1;
+
+        int daysDiff = (DateTime.UtcNow.Date - last.Date).Days;
+        if (daysDiff == 1) return DailyRewardDay >= 5 ? 1 : DailyRewardDay + 1;
+        if (daysDiff > 1) return 1;
+        return DailyRewardDay;
     }
+
+    public void ClaimDailyReward(int coinsReward)
+    {
+        if (!CanClaimDailyReward()) return;
+        DailyRewardDay = GetCurrentRewardDay();
+        LastRewardClaimDate = Today();
+        AddCoins(coinsReward);
+        OnDailyRewardChanged?.Invoke();
+        MarkDirty();
+    }
+
+    // ================== Missions ==================
+    public void SetMissionProgress(int index, int progress)
+    {
+        if (index < 0 || index >= MissionProgress.Length) return;
+        MissionProgress[index] = Mathf.Max(0, progress);
+        OnMissionsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    public void SetMissionCompleted(int index, bool completed)
+    {
+        if (index < 0 || index >= MissionCompleted.Length) return;
+        MissionCompleted[index] = completed;
+        OnMissionsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    public void SetMissionClaimed(int index, bool claimed)
+    {
+        if (index < 0 || index >= MissionClaimed.Length) return;
+        MissionClaimed[index] = claimed;
+        OnMissionsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    public void RefreshMissionsIfNewDay()
+    {
+        if (LastMissionRefreshDate == Today()) return;
+        MissionProgress = new int[3];
+        MissionCompleted = new bool[3];
+        MissionClaimed = new bool[3];
+        LastMissionRefreshDate = Today();
+        OnMissionsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    // ================== Achievements ==================
+    public void SetAchievementProgress(int index, int progress)
+    {
+        if (index < 0 || index >= AchievementProgress.Length) return;
+        AchievementProgress[index] = Mathf.Max(0, progress);
+        OnAchievementsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    public void SetAchievementUnlocked(int index, bool unlocked)
+    {
+        if (index < 0 || index >= AchievementUnlocked.Length) return;
+        AchievementUnlocked[index] = unlocked;
+        OnAchievementsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    public void SetAchievementClaimed(int index, bool claimed)
+    {
+        if (index < 0 || index >= AchievementClaimed.Length) return;
+        AchievementClaimed[index] = claimed;
+        OnAchievementsChanged?.Invoke();
+        MarkDirty();
+    }
+
+    // ================== Save/Load ==================
+    private static string Today() => DateTime.UtcNow.ToString("yyyy-MM-dd");
+
+    private void MarkDirty() { _dirty = true; _saveTimer = SAVE_DEBOUNCE; }
 
     public void ForceSave()
     {
@@ -126,11 +232,19 @@ public class GameDataManager : MonoBehaviour
             meta = MetaUpgrades,
             skins = PurchasedSkins.ToArray(),
             skin = CurrentSkinId,
-            ng = NewGamePlusLevel
+            ng = NewGamePlusLevel,
+            dailyRewardDay = DailyRewardDay,
+            lastRewardClaim = LastRewardClaimDate,
+            missionProgress = MissionProgress,
+            missionCompleted = MissionCompleted,
+            missionClaimed = MissionClaimed,
+            lastMissionRefresh = LastMissionRefreshDate,
+            achProgress = AchievementProgress,
+            achUnlocked = AchievementUnlocked,
+            achClaimed = AchievementClaimed
         };
         PlayerPrefs.SetString(SAVE_KEY, JsonUtility.ToJson(data));
         PlayerPrefs.Save();
-
     }
 
     public void Load()
@@ -140,13 +254,31 @@ public class GameDataManager : MonoBehaviour
         {
             var data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SAVE_KEY));
             if (data == null) return;
+
             Coins = data.coins;
             if (data.meta != null && data.meta.Length == MetaUpgrades.Length)
                 Array.Copy(data.meta, MetaUpgrades, MetaUpgrades.Length);
-            if (data.skins != null)
-                PurchasedSkins = new List<string>(data.skins);
+            if (data.skins != null) PurchasedSkins = new List<string>(data.skins);
             CurrentSkinId = string.IsNullOrEmpty(data.skin) ? "default" : data.skin;
             NewGamePlusLevel = data.ng;
+
+            DailyRewardDay = Mathf.Max(1, data.dailyRewardDay);
+            LastRewardClaimDate = data.lastRewardClaim ?? "";
+
+            if (data.missionProgress != null && data.missionProgress.Length == 3)
+                MissionProgress = data.missionProgress;
+            if (data.missionCompleted != null && data.missionCompleted.Length == 3)
+                MissionCompleted = data.missionCompleted;
+            if (data.missionClaimed != null && data.missionClaimed.Length == 3)
+                MissionClaimed = data.missionClaimed;
+            LastMissionRefreshDate = data.lastMissionRefresh ?? "";
+
+            if (data.achProgress != null && data.achProgress.Length == 5)
+                AchievementProgress = data.achProgress;
+            if (data.achUnlocked != null && data.achUnlocked.Length == 5)
+                AchievementUnlocked = data.achUnlocked;
+            if (data.achClaimed != null && data.achClaimed.Length == 5)
+                AchievementClaimed = data.achClaimed;
         }
         catch (Exception e)
         {
@@ -162,5 +294,15 @@ public class GameDataManager : MonoBehaviour
         public string[] skins;
         public string skin;
         public int ng;
+
+        public int dailyRewardDay;
+        public string lastRewardClaim;
+        public int[] missionProgress;
+        public bool[] missionCompleted;
+        public bool[] missionClaimed;
+        public string lastMissionRefresh;
+        public int[] achProgress;
+        public bool[] achUnlocked;
+        public bool[] achClaimed;
     }
 }

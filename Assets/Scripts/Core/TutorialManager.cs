@@ -20,6 +20,8 @@ public class TutorialManager : MonoBehaviour
 
     [Header("Настройки")]
     [SerializeField] private float hintDisplayTime = 2f;
+    [SerializeField] private GameObject hudCanvas;
+    [SerializeField] private RoomManager roomManager;
 
     private bool isTutorialActive = true;
     private int tutorialStep = 0;
@@ -135,18 +137,11 @@ public class TutorialManager : MonoBehaviour
             if (dist < 2.5f && !hasShownParryHint)
             {
                 hasShownParryHint = true;
-                ShowHint("Враг замахиваетс! Нажми F, чтобы ПАРРИРОВАТЬ.");
+                ShowHint("Враг замахивается! Нажми F, чтобы ПАРРИРОВАТЬ.");
             }
 
-            // Проверяем: игрок нажал парри (JustParried) И враг в замахе
-            if (hasShownParryHint && currentTutorialEnemy.IsWindingUp && !hasShownParrySuccess)
+            if (hasShownParrySuccess && !hasShownDodgeHint)
             {
-                if (playerCombat.JustParried) // <-- ИЗМЕНЕНО: было IsParrying
-                {
-                    hasShownParrySuccess = true;
-                    currentTutorialEnemy.TakeDamage(1f, Vector2.zero, 0f, false);
-                    StartCoroutine(ShowParrySuccessAndResume());
-                }
             }
             return;
         }
@@ -157,6 +152,23 @@ public class TutorialManager : MonoBehaviour
             PauseAndShowSuccess("Отлично! Теперь изучим уворот.");
             StartCoroutine(SpawnEnemyAfterDelay(2f, 3, EnemyController.EnemyType.DodgeTutorial));
         }
+    }
+
+    void OnEnable()
+    {
+        GameplayEvents.SuccessfulParry += OnParrySuccess;
+    }
+
+    void OnDisable()
+    {
+        GameplayEvents.SuccessfulParry -= OnParrySuccess;
+    }
+
+    private void OnParrySuccess()
+    {
+        if (tutorialStep != 2 || hasShownParrySuccess) return;
+        hasShownParrySuccess = true;
+        StartCoroutine(ShowParrySuccessAndResume());
     }
 
     private IEnumerator ShowParrySuccessAndResume()
@@ -184,14 +196,12 @@ public class TutorialManager : MonoBehaviour
         {
             float dist = Vector2.Distance(player.position, currentTutorialEnemy.transform.position);
 
-            // Показываем подсказку об увороте (один раз)
             if (dist < 2.5f && !hasShownDodgeHint)
             {
                 hasShownDodgeHint = true;
                 ShowHint("Враг замахивается! Нажми Q, чтобы УКЛОНИТЬСЯ.");
             }
 
-            // Проверяем успешный уворот (один раз)
             if (hasShownDodgeHint && currentTutorialEnemy.IsAttacking && !hasShownDodgeSuccess)
             {
                 if (playerCombat.JustDodged)
@@ -200,10 +210,9 @@ public class TutorialManager : MonoBehaviour
                     StartCoroutine(ShowDodgeSuccessAndResume());
                 }
             }
-            return; // Выходим, ждем смерти врага
+            return; 
         }
 
-        // Враг умер (currentTutorialEnemy == null) — показываем таланты
         if (!isTransitioning)
         {
             isTransitioning = true;
@@ -218,7 +227,6 @@ public class TutorialManager : MonoBehaviour
         tutorialText.text = "Отличный уворот! Теперь добей врага.";
         tutorialText.gameObject.SetActive(true);
 
-        // Делаем врага уязвимым после уворота
         if (currentTutorialEnemy != null)
         {
             currentTutorialEnemy.MakeVulnerableAfterDodge();
@@ -332,13 +340,24 @@ public class TutorialManager : MonoBehaviour
         Debug.Log($"Выбран талант {talentIndex + 1}!");
 
         if (talentSelectionUI != null)
-        {
             talentSelectionUI.SetActive(false);
-        }
 
         darkOverlay.SetActive(false);
         Time.timeScale = 1f;
 
-        Debug.Log("Начинается настоящая игра!");
+        if (hudCanvas != null)
+            hudCanvas.SetActive(true);
+
+        if (roomManager != null)
+        {
+            roomManager.gameObject.SetActive(true);
+            roomManager.StartRoom(player);
+        }
+        else
+        {
+            Debug.LogWarning("RoomManager не назначен в TutorialManager");
+        }
+
+        Debug.Log("Начинается настоящая игра");
     }
 }
