@@ -43,6 +43,7 @@ public class AchievementDefinition
     public int target;
     public int rewardCoins;
     public int rewardRerolls;
+    public Sprite icon;
 }
 
 [CreateAssetMenu(fileName = "RetentionConfig", menuName = "Deflect/Retention Config")]

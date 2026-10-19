@@ -4,6 +4,8 @@ public class AchievementSystem : MonoBehaviour
 {
     [SerializeField] private RetentionConfig config;
 
+    public int GetTotalCount() => config.achievements.Count;
+
     public AchievementDefinition GetAchievement(int index)
     {
         if (config == null || index < 0 || index >= config.achievements.Count) return null;

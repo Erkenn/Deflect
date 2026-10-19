@@ -40,6 +40,7 @@ MonoBehaviour:
     target: 1
     rewardCoins: 100
     rewardRerolls: 0
+    icon: {fileID: -8682831481345711952, guid: 8a4fd45835d74994dafe32ca9eb24ff5, type: 3}
   - id: invincible
     title: "\u041D\u0435\u0443\u044F\u0437\u0432\u0438\u043C\u044B\u0439"
     description: "\u041F\u0440\u043E\u0439\u0434\u0438 \u043A\u043E\u043C\u043D\u0430\u0442\u0443
@@ -48,6 +49,7 @@ MonoBehaviour:
     target: 1
     rewardCoins: 200
     rewardRerolls: 0
+    icon: {fileID: -5096094529592268932, guid: cbbdb5a7cd934ae4da7cb7c783f7ba71, type: 3}
   - id: parry_this
     title: "\u041F\u0430\u0440\u0438\u0440\u0443\u0439 \u044D\u0442\u043E"
     description: "\u041F\u0430\u0440\u0438\u0440\u0443\u0439 100 \u0430\u0442\u0430\u043A
@@ -56,6 +58,7 @@ MonoBehaviour:
     target: 100
     rewardCoins: 500
     rewardRerolls: 0
+    icon: {fileID: -5096094529592268932, guid: cbbdb5a7cd934ae4da7cb7c783f7ba71, type: 3}
   - id: rich
     title: "\u0411\u043E\u0433\u0430\u0447"
     description: "\u0421\u043E\u0431\u0435\u0440\u0438 2000 \u043C\u043E\u043D\u0435\u0442"
@@ -63,6 +66,7 @@ MonoBehaviour:
     target: 2000
     rewardCoins: 1000
     rewardRerolls: 0
+    icon: {fileID: -8682831481345711952, guid: 8a4fd45835d74994dafe32ca9eb24ff5, type: 3}
   - id: styler
     title: "\u0421\u0442\u0438\u043B\u044F\u0433\u0430"
     description: "\u041A\u0443\u043F\u0438 \u043F\u0435\u0440\u0432\u044B\u0439 \u0441\u043A\u0438\u043D"
@@ -70,5 +74,6 @@ MonoBehaviour:
     target: 1
     rewardCoins: 0
     rewardRerolls: 1
+    icon: {fileID: -8682831481345711952, guid: 8a4fd45835d74994dafe32ca9eb24ff5, type: 3}
   dailyRewardCoins: 9600000000000000fa0000002c010000f40100009001000058020000
   dailyRewardRerolls: 00000000010000000000000001000000000000000000000000000000

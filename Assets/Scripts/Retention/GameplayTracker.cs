@@ -103,14 +103,24 @@ public class GameplayTracker : MonoBehaviour
         {
             var m = config.missions[i];
             if (m.type != type) continue;
-            if (gd.MissionClaimed[i]) continue;
+
+            if (gd.MissionCompleted[i]) continue;
 
             int newProgress = gd.MissionProgress[i] + delta;
             if (newProgress > m.target) newProgress = m.target;
+
             gd.SetMissionProgress(i, newProgress);
 
-            if (newProgress >= m.target && !gd.MissionCompleted[i])
+            if (newProgress >= m.target)
+            {
                 gd.SetMissionCompleted(i, true);
+
+                gd.AddCoins(m.rewardCoins);
+
+                gd.SetMissionClaimed(i, true);
+
+                Debug.Log($"[MissionTracker] Миссия «{m.title}» выполнена! Автоматически начислено: +{m.rewardCoins} монет.");
+            }
         }
     }
 

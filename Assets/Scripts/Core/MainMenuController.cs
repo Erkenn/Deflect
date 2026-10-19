@@ -28,6 +28,9 @@ public class MainMenuController : MonoBehaviour
     [Header(" нопки настроек")]
     [SerializeField] private Button settingsBackButton;
 
+    [Header("—айдбар")]
+    [SerializeField] private GameObject sidebar;
+
     [Header("—цены")]
     [SerializeField] private string gameplaySceneName = "SampleScene";
 
@@ -56,6 +59,11 @@ public class MainMenuController : MonoBehaviour
         settingsPanel.SetActive(false);
 
         panel.SetActive(true);
+
+        if (sidebar != null)
+        {
+            sidebar.SetActive(panel == mainMenuPanel);
+        }
     }
 
     private void OnPlayPressed()
