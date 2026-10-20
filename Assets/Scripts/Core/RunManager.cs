@@ -16,17 +16,20 @@ public class RunManager : MonoBehaviour
     void OnEnable()
     {
         GameplayEvents.PlayerDied += OnPlayerDied;
+        if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStart();
     }
 
     void OnDisable()
     {
         GameplayEvents.PlayerDied -= OnPlayerDied;
+        if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStop();
     }
 
     private void OnPlayerDied()
     {
         if (_handlingDeath) return;
         _handlingDeath = true;
+        if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStop();
         StartCoroutine(ReturnToMenu());
     }
 
@@ -39,10 +42,14 @@ public class RunManager : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(delayBeforeReturn);
 
-        Time.timeScale = 1f;
         if (GameDataManager.Instance != null)
             GameDataManager.Instance.ForceSave();
 
+        bool adClosed = YandexSDK.Instance == null;
+        if (!adClosed) YandexSDK.Instance.ShowFullscreenAd(() => adClosed = true);
+        while (!adClosed) yield return null;
+
+        Time.timeScale = 1f;
         SceneManager.LoadScene(mainMenuSceneName);
     }
 }

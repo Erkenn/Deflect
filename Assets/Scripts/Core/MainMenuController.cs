@@ -34,6 +34,9 @@ public class MainMenuController : MonoBehaviour
     [Header("—цены")]
     [SerializeField] private string gameplaySceneName = "SampleScene";
 
+    [Header("яндекс")]
+    [SerializeField] private float cloudWaitTimeout = 5f;
+
     private bool _isLoading;
 
     void Start()
@@ -47,8 +50,29 @@ public class MainMenuController : MonoBehaviour
         upgradesBackButton.onClick.AddListener(() => ShowPanel(mainMenuPanel));
         settingsBackButton.onClick.AddListener(() => ShowPanel(mainMenuPanel));
 
+        if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStop();
+        StartCoroutine(WaitForSaveData());
+    }
+
+    private IEnumerator WaitForSaveData()
+    {
+        var gd = GameDataManager.Instance;
+        if (gd != null && !gd.IsReady)
+        {
+            if (loadingScreen != null) loadingScreen.SetActive(true);
+            if (sidebar != null) sidebar.SetActive(false);
+
+            float timeLeft = cloudWaitTimeout;
+            while (!gd.IsReady && timeLeft > 0f)
+            {
+                timeLeft -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
         ShowPanel(mainMenuPanel);
         if (loadingScreen != null) loadingScreen.SetActive(false);
+        if (YandexSDK.Instance != null) YandexSDK.Instance.GameReady();
     }
 
     private void ShowPanel(GameObject panel)

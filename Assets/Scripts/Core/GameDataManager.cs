@@ -38,6 +38,9 @@ public class GameDataManager : MonoBehaviour
     public event Action OnDailyRewardChanged;
     public event Action OnMissionsChanged;
     public event Action OnAchievementsChanged;
+    public event Action OnDataLoaded;
+
+    public bool IsReady { get; private set; }
 
     private static readonly int[] BASE_PRICES = { 400, 350, 600, 1500, 1200 };
     private static readonly int[] MAX_LEVELS = { 3, 3, 3, 2, 3 };
@@ -48,31 +51,51 @@ public class GameDataManager : MonoBehaviour
     private bool _dirty;
     private float _saveTimer;
 
+    private const float CLOUD_SAVE_INTERVAL = 5f;
+    private int _revision;
+    private string _ownerId = "";
+    private bool _cloudSyncEnabled;
+    private string _pendingCloudJson;
+    private float _cloudCooldown;
+
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
         Load();
+        ConnectCloud();
 
         Application.focusChanged += OnFocusChanged;
-        Application.quitting += ForceSave;
+        Application.quitting += SaveNow;
     }
 
     void OnDestroy()
     {
         Application.focusChanged -= OnFocusChanged;
-        Application.quitting -= ForceSave;
+        Application.quitting -= SaveNow;
+        if (YandexSDK.Instance != null) YandexSDK.Instance.CloudStateChanged -= OnCloudStateChanged;
     }
 
     void Update()
     {
-        if (!_dirty) return;
-        _saveTimer -= Time.unscaledDeltaTime;
-        if (_saveTimer <= 0f) ForceSave();
+        if (_dirty)
+        {
+            _saveTimer -= Time.unscaledDeltaTime;
+            if (_saveTimer <= 0f) ForceSave();
+        }
+
+        if (_cloudCooldown > 0f) _cloudCooldown -= Time.unscaledDeltaTime;
+        if (_pendingCloudJson != null && _cloudCooldown <= 0f) FlushCloud();
     }
 
-    private void OnFocusChanged(bool focused) { if (!focused) ForceSave(); }
+    private void OnFocusChanged(bool focused) { if (!focused) SaveNow(); }
+
+    private void SaveNow()
+    {
+        ForceSave();
+        FlushCloud();
+    }
 
     // ================== Монеты ==================
     public void AddCoins(int amount)
@@ -248,9 +271,37 @@ public class GameDataManager : MonoBehaviour
     {
         if (!_dirty) return;
         _dirty = false;
+        _revision++;
 
-        var data = new SaveData
+        string json = WriteLocal();
+        if (_cloudSyncEnabled) _pendingCloudJson = json;
+    }
+
+    public void Load()
+    {
+        if (!PlayerPrefs.HasKey(SAVE_KEY)) return;
+        var data = ParseSave(PlayerPrefs.GetString(SAVE_KEY));
+        if (data == null) return;
+
+        ApplySaveData(data);
+        _revision = data.rev;
+        _ownerId = data.owner ?? "";
+    }
+
+    private string WriteLocal()
+    {
+        string json = JsonUtility.ToJson(BuildSaveData());
+        PlayerPrefs.SetString(SAVE_KEY, json);
+        PlayerPrefs.Save();
+        return json;
+    }
+
+    private SaveData BuildSaveData()
+    {
+        return new SaveData
         {
+            rev = _revision,
+            owner = _ownerId,
             coins = Coins,
             rerolls = Rerolls,
             meta = MetaUpgrades,
@@ -267,53 +318,130 @@ public class GameDataManager : MonoBehaviour
             achUnlocked = AchievementUnlocked,
             achClaimed = AchievementClaimed
         };
-        PlayerPrefs.SetString(SAVE_KEY, JsonUtility.ToJson(data));
-        PlayerPrefs.Save();
     }
 
-    public void Load()
+    private static SaveData ParseSave(string json)
     {
-        if (!PlayerPrefs.HasKey(SAVE_KEY)) return;
+        if (string.IsNullOrEmpty(json)) return null;
         try
         {
-            var data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(SAVE_KEY));
-            if (data == null) return;
-
-            Coins = data.coins;
-            Rerolls = data.rerolls;
-            if (data.meta != null && data.meta.Length == MetaUpgrades.Length)
-                Array.Copy(data.meta, MetaUpgrades, MetaUpgrades.Length);
-            if (data.skins != null) PurchasedSkins = new List<string>(data.skins);
-            CurrentSkinId = string.IsNullOrEmpty(data.skin) ? "default" : data.skin;
-            NewGamePlusLevel = data.ng;
-
-            DailyRewardDay = Mathf.Max(1, data.dailyRewardDay);
-            LastRewardClaimDate = data.lastRewardClaim ?? "";
-
-            if (data.missionProgress != null && data.missionProgress.Length == 3)
-                MissionProgress = data.missionProgress;
-            if (data.missionCompleted != null && data.missionCompleted.Length == 3)
-                MissionCompleted = data.missionCompleted;
-            if (data.missionClaimed != null && data.missionClaimed.Length == 3)
-                MissionClaimed = data.missionClaimed;
-            LastMissionRefreshDate = data.lastMissionRefresh ?? "";
-
-            if (data.achProgress != null && data.achProgress.Length == 5)
-                AchievementProgress = data.achProgress;
-            if (data.achUnlocked != null && data.achUnlocked.Length == 5)
-                AchievementUnlocked = data.achUnlocked;
-            if (data.achClaimed != null && data.achClaimed.Length == 5)
-                AchievementClaimed = data.achClaimed;
+            return JsonUtility.FromJson<SaveData>(json);
         }
         catch (Exception e)
         {
             Debug.LogWarning($"Save corrupted, resetting: {e.Message}");
+            return null;
         }
+    }
+
+    private void ApplySaveData(SaveData data)
+    {
+        Coins = data.coins;
+        Rerolls = data.rerolls;
+        if (data.meta != null && data.meta.Length == MetaUpgrades.Length)
+            Array.Copy(data.meta, MetaUpgrades, MetaUpgrades.Length);
+        if (data.skins != null) PurchasedSkins = new List<string>(data.skins);
+        CurrentSkinId = string.IsNullOrEmpty(data.skin) ? "default" : data.skin;
+        NewGamePlusLevel = data.ng;
+
+        DailyRewardDay = Mathf.Max(1, data.dailyRewardDay);
+        LastRewardClaimDate = data.lastRewardClaim ?? "";
+
+        if (data.missionProgress != null && data.missionProgress.Length == 3)
+            MissionProgress = data.missionProgress;
+        if (data.missionCompleted != null && data.missionCompleted.Length == 3)
+            MissionCompleted = data.missionCompleted;
+        if (data.missionClaimed != null && data.missionClaimed.Length == 3)
+            MissionClaimed = data.missionClaimed;
+        LastMissionRefreshDate = data.lastMissionRefresh ?? "";
+
+        if (data.achProgress != null && data.achProgress.Length == 5)
+            AchievementProgress = data.achProgress;
+        if (data.achUnlocked != null && data.achUnlocked.Length == 5)
+            AchievementUnlocked = data.achUnlocked;
+        if (data.achClaimed != null && data.achClaimed.Length == 5)
+            AchievementClaimed = data.achClaimed;
+    }
+
+    private void RaiseAllChanged()
+    {
+        OnCoinsChanged?.Invoke(Coins);
+        OnRerollsChanged?.Invoke(Rerolls);
+        for (int i = 0; i < MetaUpgrades.Length; i++)
+            OnMetaUpgradeChanged?.Invoke(i, MetaUpgrades[i]);
+        OnDailyRewardChanged?.Invoke();
+        OnMissionsChanged?.Invoke();
+        OnAchievementsChanged?.Invoke();
+    }
+
+    private void ConnectCloud()
+    {
+        var sdk = YandexSDK.Instance;
+        if (sdk == null) { MarkReady(); return; }
+
+        sdk.CloudStateChanged += OnCloudStateChanged;
+        if (sdk.IsCloudResolved) OnCloudStateChanged();
+    }
+
+    private void OnCloudStateChanged()
+    {
+        var sdk = YandexSDK.Instance;
+
+        _cloudSyncEnabled = false;
+        _pendingCloudJson = null;
+
+        if (!sdk.HasCloud)
+        {
+            MarkReady();
+            return;
+        }
+
+        ForceSave();
+
+        var cloud = ParseSave(sdk.CloudSave);
+        bool keepLocal = cloud == null || (_ownerId == sdk.PlayerId && _revision > cloud.rev);
+
+        _ownerId = sdk.PlayerId;
+        _cloudSyncEnabled = true;
+
+        if (keepLocal)
+        {
+            _pendingCloudJson = WriteLocal();
+            FlushCloud();
+        }
+        else
+        {
+            ApplySaveData(cloud);
+            _revision = cloud.rev;
+            _dirty = false;
+            WriteLocal();
+            RaiseAllChanged();
+        }
+
+        MarkReady();
+    }
+
+    private void FlushCloud()
+    {
+        if (_pendingCloudJson == null) return;
+        if (_cloudSyncEnabled && YandexSDK.Instance != null)
+            YandexSDK.Instance.SaveToCloud(_pendingCloudJson, true);
+        _pendingCloudJson = null;
+        _cloudCooldown = CLOUD_SAVE_INTERVAL;
+    }
+
+    private void MarkReady()
+    {
+        IsReady = true;
+        OnDataLoaded?.Invoke();
     }
 
     [Serializable]
     private class SaveData
     {
+        public int rev;
+        public string owner;
+
         public int coins;
         public int rerolls;
         public int[] meta;
