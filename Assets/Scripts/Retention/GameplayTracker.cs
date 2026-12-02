@@ -57,12 +57,16 @@ public class GameplayTracker : MonoBehaviour
     private void OnRoomCleared(int level)
     {
         _runRoomsCleared++;
+        UpdateMissions(MissionType.RoomsCleared, 1);
+        UpdateAchievements(AchievementType.RoomsCleared, 1);
     }
 
     private void OnBossKilled()
     {
         _runBossKilled++;
+        UpdateMissions(MissionType.BossKilled, 1);
     }
+
 
     private void OnEnemyKilled(int type)
     {
@@ -92,6 +96,7 @@ public class GameplayTracker : MonoBehaviour
 
     private void OnRunCompleted()
     {
+        UpdateAchievements(AchievementType.RunsCompleted, 1);
     }
 
     private void UpdateMissions(MissionType type, int delta)

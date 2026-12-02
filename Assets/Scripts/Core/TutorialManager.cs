@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
@@ -22,6 +22,7 @@ public class TutorialManager : MonoBehaviour
     [SerializeField] private float hintDisplayTime = 2f;
     [SerializeField] private GameObject hudCanvas;
     [SerializeField] private RoomManager roomManager;
+    [SerializeField] private TalentManager talentManager;
 
     private bool isTutorialActive = true;
     private int tutorialStep = 0;
@@ -39,8 +40,14 @@ public class TutorialManager : MonoBehaviour
 
     void Start()
     {
+        if (GameDataManager.Instance != null && GameDataManager.Instance.TutorialCompleted)
+        {
+            SkipTutorial();
+            return;
+        }
+
         if (enemyPrefab == null) Debug.LogError("Enemy Prefab не назначен!");
-        if (enemySpawnPoints == null || enemySpawnPoints.Count < 3) Debug.LogError("sНужно минимум 3 точки спавна!");
+        if (enemySpawnPoints == null || enemySpawnPoints.Count < 3) Debug.LogError("Нужно минимум 3 точки спавна!");
 
         if (talentSelectionUI != null) talentSelectionUI.SetActive(false);
 
@@ -247,21 +254,38 @@ public class TutorialManager : MonoBehaviour
     private void ShowTalentSelection()
     {
         isTutorialActive = false;
-        Time.timeScale = 0f;
-        darkOverlay.SetActive(true);
+        if (GameDataManager.Instance != null) GameDataManager.Instance.CompleteTutorial();
+
+        darkOverlay.SetActive(false);
         tutorialText.gameObject.SetActive(false);
 
-        if (talentSelectionUI != null)
+        if (talentManager != null) talentManager.ShowSelection(StartRealGame);
+        else StartRealGame();
+    }
+
+    private void SkipTutorial()
+    {
+        isTutorialActive = false;
+        if (darkOverlay != null) darkOverlay.SetActive(false);
+        if (tutorialText != null) tutorialText.gameObject.SetActive(false);
+        if (talentSelectionUI != null) talentSelectionUI.SetActive(false);
+        StartRealGame();
+    }
+
+    private void StartRealGame()
+    {
+        Time.timeScale = 1f;
+        if (hudCanvas != null) hudCanvas.SetActive(true);
+
+        if (roomManager != null)
         {
-            talentSelectionUI.SetActive(true);
-            Debug.Log("Панель талантов показана!");
+            roomManager.gameObject.SetActive(true);
+            roomManager.StartRoom(player);
         }
         else
         {
-            Debug.LogError("talentSelectionUI не назначен в TutorialManager!");
+            Debug.LogWarning("RoomManager не назначен в TutorialManager");
         }
-
-        Debug.Log("Обучение завершено! Выбор талантов.");
     }
 
     private void ShowHint(string text)

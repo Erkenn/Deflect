@@ -76,8 +76,7 @@ public class EnemyController : MonoBehaviour
             attackCooldownTimer -= Time.deltaTime;
 
         float dist = Vector2.Distance(transform.position, player.position);
-
-        // Все типы врагов атакуют, если игрок в радиусе
+        
         if (dist <= attackRange && attackCooldownTimer <= 0 && !isWindingUp && !isAttacking)
         {
             StartCoroutine(AttackWindup());
@@ -119,6 +118,7 @@ public class EnemyController : MonoBehaviour
                 stunTimer = stunDuration;
 
                 GameplayEvents.RaiseSuccessfulParry();
+                pc.OnSuccessfulParry();
                 Debug.Log("Успешное парирование! Враг оглушён.");
                 yield break;
             }
@@ -215,6 +215,12 @@ public class EnemyController : MonoBehaviour
         if (sr != null) sr.color = Color.white;
         yield return new WaitForSeconds(0.1f);
         if (sr != null) sr.color = originalColor;
+    }
+
+    public void SetLevel(int level)
+    {
+        maxHealth += (level - 1) / 2;
+        moveSpeed *= 1f + 0.03f * (level - 1);
     }
 
     public void SetPlayer(Transform newPlayer)

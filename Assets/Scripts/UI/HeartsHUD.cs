@@ -34,10 +34,13 @@ public class HeartsHUD : MonoBehaviour
     {
         int hitsPerHeart = playerHealth.HitsPerHeart;
         int fullHearts = (current + hitsPerHeart - 1) / hitsPerHeart;
+        int totalHearts = (max + hitsPerHeart - 1) / hitsPerHeart;
 
         for (int i = 0; i < heartImages.Count; i++)
         {
             if (heartImages[i] == null) continue;
+
+            heartImages[i].gameObject.SetActive(i < totalHearts);
 
             bool isFull = i < fullHearts;
             heartImages[i].sprite = isFull ? fullHeartSprite : emptyHeartSprite;

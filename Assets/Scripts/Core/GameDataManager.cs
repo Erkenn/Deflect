@@ -6,32 +6,27 @@ public class GameDataManager : MonoBehaviour
 {
     public static GameDataManager Instance { get; private set; }
 
-    // ---- Валюта ----
     public int Coins { get; private set; }
     public int Rerolls { get; private set; }
 
-    // ---- Мета ----
     public int[] MetaUpgrades { get; private set; } = new int[5];
     public List<string> PurchasedSkins { get; private set; } = new List<string> { "default" };
     public string CurrentSkinId { get; private set; } = "default";
     public int NewGamePlusLevel { get; private set; }
+    public bool TutorialCompleted { get; private set; }
 
-    // ---- Daily Reward ----
     public int DailyRewardDay { get; private set; } = 1;
     public string LastRewardClaimDate { get; private set; } = "";
 
-    // ---- Missions ----
     public int[] MissionProgress { get; private set; } = new int[3];
     public bool[] MissionCompleted { get; private set; } = new bool[3];
     public bool[] MissionClaimed { get; private set; } = new bool[3];
     public string LastMissionRefreshDate { get; private set; } = "";
 
-    // ---- Achievements ----
     public int[] AchievementProgress { get; private set; } = new int[5];
     public bool[] AchievementUnlocked { get; private set; } = new bool[5];
     public bool[] AchievementClaimed { get; private set; } = new bool[5];
 
-    // ---- Events ----
     public event Action<int> OnCoinsChanged;
     public event Action<int> OnRerollsChanged;
     public event Action<int, int> OnMetaUpgradeChanged;
@@ -42,9 +37,14 @@ public class GameDataManager : MonoBehaviour
 
     public bool IsReady { get; private set; }
 
-    private static readonly int[] BASE_PRICES = { 400, 350, 600, 1500, 1200 };
-    private static readonly int[] MAX_LEVELS = { 3, 3, 3, 2, 3 };
-    private const float PRICE_GROWTH = 1.8f;
+    private static readonly int[][] META_PRICES =
+    {
+        new[] { 250, 400, 600, 900, 1300, 1900 },
+        new[] { 300, 500, 700, 1100, 1600 },
+        new[] { 400, 600, 900, 1400, 2100 },
+        new[] { 500, 800, 1200, 1700, 2500 },
+        new[] { 400, 600, 900, 1400, 2100 },
+    };
 
     private const string SAVE_KEY = "GameSave_v2";
     private const float SAVE_DEBOUNCE = 3f;
@@ -97,7 +97,13 @@ public class GameDataManager : MonoBehaviour
         FlushCloud();
     }
 
-    // ================== Монеты ==================
+    public void CompleteTutorial()
+    {
+        if (TutorialCompleted) return;
+        TutorialCompleted = true;
+        MarkDirty();
+    }
+
     public void AddCoins(int amount)
     {
         if (amount <= 0) return;
@@ -117,7 +123,6 @@ public class GameDataManager : MonoBehaviour
         return true;
     }
 
-    // ================== Рероллы ==================
     public void AddRerolls(int amount)
     {
         if (amount <= 0) return;
@@ -135,7 +140,6 @@ public class GameDataManager : MonoBehaviour
         return true;
     }
 
-    // ================== Скины ==================
     public bool IsSkinPurchased(string skinId) => PurchasedSkins.Contains(skinId);
 
     public bool PurchaseSkin(string skinId, int price)
@@ -155,14 +159,17 @@ public class GameDataManager : MonoBehaviour
         MarkDirty();
     }
 
-    // ================== Мета ==================
+    public int GetMaxLevel(int index)
+    {
+        if (index < 0 || index >= META_PRICES.Length) return 0;
+        return META_PRICES[index].Length;
+    }
+
     public int GetMetaPrice(int index, int currentLevel)
     {
-        if (index < 0 || index >= MAX_LEVELS.Length) return -1;
-        if (currentLevel >= MAX_LEVELS[index]) return -1;
-        float price = BASE_PRICES[index];
-        for (int i = 0; i < currentLevel; i++) price *= PRICE_GROWTH;
-        return Mathf.RoundToInt(price);
+        if (index < 0 || index >= META_PRICES.Length) return -1;
+        if (currentLevel < 0 || currentLevel >= META_PRICES[index].Length) return -1;
+        return META_PRICES[index][currentLevel];
     }
 
     public bool UpgradeMeta(int index)
@@ -176,7 +183,6 @@ public class GameDataManager : MonoBehaviour
         return true;
     }
 
-    // ================== Daily Reward ==================
     public bool CanClaimDailyReward() => LastRewardClaimDate != Today();
 
     public int GetCurrentRewardDay()
@@ -201,7 +207,6 @@ public class GameDataManager : MonoBehaviour
         MarkDirty();
     }
 
-    // ================== Missions ==================
     public void SetMissionProgress(int index, int progress)
     {
         if (index < 0 || index >= MissionProgress.Length) return;
@@ -237,7 +242,6 @@ public class GameDataManager : MonoBehaviour
         MarkDirty();
     }
 
-    // ================== Achievements ==================
     public void SetAchievementProgress(int index, int progress)
     {
         if (index < 0 || index >= AchievementProgress.Length) return;
@@ -262,7 +266,6 @@ public class GameDataManager : MonoBehaviour
         MarkDirty();
     }
 
-    // ================== Save/Load ==================
     private static string Today() => DateTime.UtcNow.ToString("yyyy-MM-dd");
 
     private void MarkDirty() { _dirty = true; _saveTimer = SAVE_DEBOUNCE; }
@@ -308,6 +311,7 @@ public class GameDataManager : MonoBehaviour
             skins = PurchasedSkins.ToArray(),
             skin = CurrentSkinId,
             ng = NewGamePlusLevel,
+            tutorialDone = TutorialCompleted,
             dailyRewardDay = DailyRewardDay,
             lastRewardClaim = LastRewardClaimDate,
             missionProgress = MissionProgress,
@@ -339,10 +343,15 @@ public class GameDataManager : MonoBehaviour
         Coins = data.coins;
         Rerolls = data.rerolls;
         if (data.meta != null && data.meta.Length == MetaUpgrades.Length)
+        {
             Array.Copy(data.meta, MetaUpgrades, MetaUpgrades.Length);
+            for (int i = 0; i < MetaUpgrades.Length; i++)
+                MetaUpgrades[i] = Mathf.Clamp(MetaUpgrades[i], 0, GetMaxLevel(i));
+        }
         if (data.skins != null) PurchasedSkins = new List<string>(data.skins);
         CurrentSkinId = string.IsNullOrEmpty(data.skin) ? "default" : data.skin;
         NewGamePlusLevel = data.ng;
+        TutorialCompleted = data.tutorialDone;
 
         DailyRewardDay = Mathf.Max(1, data.dailyRewardDay);
         LastRewardClaimDate = data.lastRewardClaim ?? "";
@@ -448,6 +457,7 @@ public class GameDataManager : MonoBehaviour
         public string[] skins;
         public string skin;
         public int ng;
+        public bool tutorialDone;
 
         public int dailyRewardDay;
         public string lastRewardClaim;

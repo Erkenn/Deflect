@@ -4,41 +4,47 @@ using UnityEngine.SceneManagement;
 
 public class RunManager : MonoBehaviour
 {
-    [Header("Ñöåíà")]
+    [Header("Ð¡Ñ†ÐµÐ½Ð°")]
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
-    [Header("Ýêðàí ñìåðòè")]
+    [Header("Ð­ÐºÑ€Ð°Ð½Ñ‹")]
     [SerializeField] private GameObject gameOverScreen;
+    [SerializeField] private GameObject victoryScreen;
     [SerializeField] private float delayBeforeReturn = 1.5f;
 
-    private bool _handlingDeath;
+    private bool _runEnded;
 
     void OnEnable()
     {
         GameplayEvents.PlayerDied += OnPlayerDied;
+        GameplayEvents.RunWon += OnRunWon;
         if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStart();
     }
 
     void OnDisable()
     {
         GameplayEvents.PlayerDied -= OnPlayerDied;
+        GameplayEvents.RunWon -= OnRunWon;
         if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStop();
     }
 
-    private void OnPlayerDied()
+    private void OnPlayerDied() => EndRun(gameOverScreen);
+    private void OnRunWon() => EndRun(victoryScreen);
+
+    private void EndRun(GameObject screen)
     {
-        if (_handlingDeath) return;
-        _handlingDeath = true;
+        if (_runEnded) return;
+        _runEnded = true;
         if (YandexSDK.Instance != null) YandexSDK.Instance.GameplayStop();
-        StartCoroutine(ReturnToMenu());
+        StartCoroutine(ReturnToMenu(screen));
     }
 
-    private IEnumerator ReturnToMenu()
+    private IEnumerator ReturnToMenu(GameObject screen)
     {
         Time.timeScale = 0f;
 
-        if (gameOverScreen != null)
-            gameOverScreen.SetActive(true);
+        if (screen != null)
+            screen.SetActive(true);
 
         yield return new WaitForSecondsRealtime(delayBeforeReturn);
 

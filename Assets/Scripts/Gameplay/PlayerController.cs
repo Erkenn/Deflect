@@ -2,10 +2,11 @@ using UnityEngine;
 
 public class PlayerController : MonoBehaviour
 {
-    [Header("Настройки движения")]
+    [Header("РќР°СЃС‚СЂРѕР№РєРё РґРІРёР¶РµРЅРёСЏ")]
     [SerializeField] private float moveSpeed = 5f;
 
     private Rigidbody2D rb;
+    private PlayerStats stats;
     private Vector2 movementInput;
     private Vector2 lastMovementDirection = Vector2.right;
 
@@ -15,6 +16,7 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        stats = GetComponent<PlayerStats>();
         rb.linearDamping = 15f;
     }
 
@@ -25,7 +27,7 @@ public class PlayerController : MonoBehaviour
         {
             movementInput.Normalize();
         }
-        
+
         if (movementInput != Vector2.zero)
         {
             lastMovementDirection = movementInput;
@@ -35,7 +37,8 @@ public class PlayerController : MonoBehaviour
     void FixedUpdate()
     {
         if (IsDodging) return;
-        rb.linearVelocity = movementInput * moveSpeed * SpeedMultiplier;
+        float statMult = stats != null ? stats.MoveSpeedMult : 1f;
+        rb.linearVelocity = movementInput * moveSpeed * SpeedMultiplier * statMult;
     }
 
     public Vector2 GetLastMovementDirection()

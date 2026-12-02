@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class PlayerHealth : MonoBehaviour
 {
-    [Header("Здоровье")]
+    [Header("Р—РґРѕСЂРѕРІСЊРµ")]
     [SerializeField] private int heartCount = 3;
     [SerializeField] private int hitsPerHeart = 3;
 
@@ -11,21 +11,35 @@ public class PlayerHealth : MonoBehaviour
     public int MaxHealth { get; private set; }
     public int HeartCount => heartCount;
     public int HitsPerHeart => hitsPerHeart;
+    public int HeartsNeeded => (MaxHealth + hitsPerHeart - 1) / hitsPerHeart;
 
     public event Action<int, int> OnHealthChanged;
     public event Action OnDeath;
     public event Action OnDamaged;
 
     private bool _isDead;
+    private int _bonusHealth;
 
     void Awake()
     {
-        MaxHealth = heartCount * hitsPerHeart;
+        MaxHealth = heartCount * hitsPerHeart + _bonusHealth;
         CurrentHealth = MaxHealth;
     }
 
     void Start()
     {
+        OnHealthChanged?.Invoke(CurrentHealth, MaxHealth);
+    }
+
+    public void SetBonusMaxHealth(int bonus)
+    {
+        bonus = Mathf.Max(0, bonus);
+        int diff = bonus - _bonusHealth;
+        _bonusHealth = bonus;
+        MaxHealth = heartCount * hitsPerHeart + _bonusHealth;
+
+        if (diff > 0 && !_isDead) CurrentHealth += diff;
+        CurrentHealth = Mathf.Min(CurrentHealth, MaxHealth);
         OnHealthChanged?.Invoke(CurrentHealth, MaxHealth);
     }
 
@@ -45,7 +59,7 @@ public class PlayerHealth : MonoBehaviour
             OnDeath?.Invoke();
             GameplayEvents.RaisePlayerDied();
             GameplayEvents.RaiseRunCompleted();
-            Debug.Log("[PlayerHealth] Игрок погиб");
+            Debug.Log("[PlayerHealth] РРіСЂРѕРє РїРѕРіРёР±");
         }
     }
 

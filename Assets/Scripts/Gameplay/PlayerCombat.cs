@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 
 public class PlayerCombat : MonoBehaviour
@@ -15,13 +15,17 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float attackRange = 1.5f;
 
     [Header("Кулдауны (только для Парри и Рывка)")]
-    [SerializeField] private float parryCooldown = 1.5f;
-    [SerializeField] private float dodgeCooldown = 1.0f;
+    [SerializeField] private float parryCooldown = 5f;
+    [SerializeField] private float dodgeCooldown = 5f;
     [SerializeField] private float successfulParryCooldownReduction = 0.5f;
+
+    [Header("Окно реакции (парирование / уклонение)")]
+    [SerializeField] private float baseReactionWindow = 0.5f;
 
     private SpriteRenderer sr;
     private Rigidbody2D rb;
     private PlayerController playerController;
+    private PlayerStats stats;
     private Color originalColor;
 
     public bool IsAttacking { get; private set; } = false;
@@ -40,11 +44,19 @@ public class PlayerCombat : MonoBehaviour
 
     public bool allowKeyboardInput = true;
 
+    private float AttackSpeedMult => stats != null ? stats.AttackSpeedMult : 1f;
+    private float DamageMult => stats != null ? stats.DamageMult : 1f;
+    private float FinisherMult => stats != null ? stats.FinisherMult : 1f;
+    private float ParryCdMult => stats != null ? stats.ParryCooldownMult : 1f;
+    private float DodgeCdMult => stats != null ? stats.DodgeCooldownMult : 1f;
+    private float ReactionWindow => baseReactionWindow + (stats != null ? stats.ReactionWindowBonus : 0f);
+
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
         rb = GetComponent<Rigidbody2D>();
         playerController = GetComponent<PlayerController>();
+        stats = GetComponent<PlayerStats>();
 
         if (sr != null) originalColor = sr.color;
     }
@@ -125,13 +137,13 @@ public class PlayerCombat : MonoBehaviour
 
     private IEnumerator AttackRoutine(int currentCombo)
     {
-        IsAttacking = true; // <-- Большая буква I
+        IsAttacking = true;
         playerController.SpeedMultiplier = 0.4f;
         HitEnemies(currentCombo);
 
         switch (currentCombo)
         {
-            case 1: sr.color = Color.white; Debug.Log("️ Удар 1!"); break;
+            case 1: sr.color = Color.white; Debug.Log("Удар 1!"); break;
             case 2: sr.color = Color.yellow; Debug.Log("Удар 2!"); break;
             case 3: sr.color = Color.magenta; Debug.Log("Удар 3!"); break;
             case 4:
@@ -140,7 +152,7 @@ public class PlayerCombat : MonoBehaviour
                 break;
         }
 
-        yield return new WaitForSeconds(attackDuration);
+        yield return new WaitForSeconds(attackDuration / AttackSpeedMult);
 
         IsAttacking = false;
         playerController.SpeedMultiplier = 1f;
@@ -168,7 +180,8 @@ public class PlayerCombat : MonoBehaviour
                         continue;
                     }
 
-                    enemy.TakeDamage(1f, knockbackDir, force, isFinisher);
+                    float damage = 1f * DamageMult * (isFinisher ? FinisherMult : 1f);
+                    enemy.TakeDamage(damage, knockbackDir, force, isFinisher);
                 }
             }
         }
@@ -178,11 +191,11 @@ public class PlayerCombat : MonoBehaviour
     {
         IsParrying = true;
         JustParried = true;
-        parryTimer = 1f;
-        parryCooldownTimer = parryCooldown;
+        parryTimer = ReactionWindow;
+        parryCooldownTimer = parryCooldown * ParryCdMult;
 
         if (sr != null) sr.color = Color.blue;
-        Debug.Log($"Парирование! Кулдаун: {parryCooldown}с");
+        Debug.Log($"Парирование! Кулдаун: {parryCooldownTimer:0.0}с");
 
         yield return new WaitForSeconds(parryDuration);
 
@@ -192,10 +205,10 @@ public class PlayerCombat : MonoBehaviour
 
     private IEnumerator DodgeRoutine()
     {
-        IsDodging = true; 
+        IsDodging = true;
         JustDodged = true;
-        dodgeTimer = 1f;   
-        dodgeCooldownTimer = dodgeCooldown;
+        dodgeTimer = ReactionWindow;
+        dodgeCooldownTimer = dodgeCooldown * DodgeCdMult;
         playerController.IsDodging = true;
 
         if (sr != null) sr.color = Color.green;
