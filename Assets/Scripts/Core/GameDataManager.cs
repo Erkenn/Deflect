@@ -112,6 +112,13 @@ public class GameDataManager : MonoBehaviour
         GameplayEvents.RaiseCoinsCollected(amount);
         MarkDirty();
     }
+    //ВРЕМЕННО!!!!!
+    [ContextMenu("Добавить 1000 монет (Тест)")]
+    public void DebugAddCoins()
+    {
+        AddCoins(1000);
+        Debug.Log("Тестовые монеты добавлены! Текущий баланс: " + Coins);
+    }
 
     public bool TrySpendCoins(int amount)
     {
