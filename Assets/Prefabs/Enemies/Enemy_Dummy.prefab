@@ -79,8 +79,8 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0.8616352, g: 0.32243574, b: 0.32243574, a: 1}
+  m_Sprite: {fileID: -6406490827234649098, guid: fc92b28aa34afca4f9fbb25f69e5707e, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -168,4 +168,8 @@ MonoBehaviour:
   moveSpeed: 2
   maxHealth: 4
   player: {fileID: 0}
+  enemyType: 0
+  attackRange: 1.8
+  windupTime: 1.2
+  attackCooldown: 3
   stunDuration: 0.6
